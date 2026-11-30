@@ -35,7 +35,7 @@ Install the following libraries via the Arduino IDE Library Manager:
 *(All other required libraries—`ESP8266WiFi`, `WiFiClientSecure`, `ESP8266WebServer`, `ArduinoOTA`, `Wire`, `time`, and `LittleFS`—are built into the ESP8266 board core).*
 
 ## Setup & First Boot
-1. Flash the `.ino` sketch to your ESP8266 via USB (make sure to select a **LittleFS** flash size partition in Arduino IDE, e.g., `4MB (FS:2MB OTA:~1019KB)`).
+1. Flash the `.ino` sketch to your ESP8266 via USB (make sure to select a **LittleFS** flash size partition in Arduino IDE, e.g., `4MB (FS:2MB OTA:~1019KB)`).(In boards manager install Esp8266 3.0.2 version)
 2. On first boot, the ESP8266 will start in Hotspot Mode:
    * Connect to the Wi-Fi network **`APRS-WX-Setup`** (Password: `12345678`).
    * Open your browser and go to **`http://192.168.4.1`**.
