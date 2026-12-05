@@ -582,7 +582,7 @@ void connectWiFiInitial() {
   while (WiFi.status() != WL_CONNECTED && attempts < 40) { delay(500); attempts++; yield(); }
   if (WiFi.status() == WL_CONNECTED) {
     delay(500);
-    configTime(0, 0, "gr.pool.ntp.org", "pool.ntp.org", "://google.com");
+    configTime(0, 0, "gr.pool.ntp.org", "pool.ntp.org", "time.google.com");
     ntpConfigured = true;
   } else {
     apModeActive = true;
@@ -650,7 +650,7 @@ void loop() {
     if (ti->tm_year + 1900 < 2025) {
       if (!ntpConfigured || (millis() - lastNtpRetryMillis >= 15000UL)) {
         lastNtpRetryMillis = millis();
-        configTime(0, 0, "gr.pool.ntp.org", "pool.ntp.org", "://google.com");
+        configTime(0, 0, "gr.pool.ntp.org", "pool.ntp.org", "time.google.com");
         ntpConfigured = true;
       }
     } else {
