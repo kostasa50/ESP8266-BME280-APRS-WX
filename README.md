@@ -55,7 +55,7 @@ Install the following libraries via the Arduino IDE Library Manager:
 3. On first boot, the ESP8266 will start in Hotspot Mode:
    * Connect to the Wi-Fi network **`APRS-WX-Setup`** (Password: `12345678`).
    * Open your browser and go to **`http://192.168.4.1`**.
-4. Click **⚙️ Settings ** to configure your Wi-Fi, Static IP, APRS Callsign/Passcode, Coordinates, CWOP ID, Telegram Bot Token/Chat ID, and sensor offsets.
+4. Click **⚙️ Settings** to configure your Wi-Fi, Static IP, APRS Callsign/Passcode, Coordinates, CWOP ID, Telegram Bot Token/Chat ID, and sensor offsets.
 5. Click **Save & Restart**. Future firmware updates can be uploaded wirelessly via **ArduinoOTA**.
 
 ---
