@@ -22,6 +22,11 @@ A feature-rich Wi-Fi weather station built on the **ESP8266** and **BME280** sen
   * **Frost Alert:** Notifies you when the temperature drops below a configurable threshold (with hysteresis to prevent spam).
   * **Sensor Health Monitoring:** Alerts you if the BME280 disconnects or sends invalid readings, and notifies you upon recovery.
 * **Network & Maintenance:** Optional Static IP configuration, NTP time synchronization, manual "Send Now" button, scheduled Auto-Restart, and wireless OTA firmware updates.
+* **Bilingual Interface & Alerts (v3.9):** Independent language selection (English / Greek) for both the **Web Dashboard/Config Portal** and **Telegram Notifications**.
+* **Flexible Telemetry Control:** Independent toggles to enable or disable **APRS-IS** and **CWOP** transmissions separately (supports CWOP-only mode).
+* **Automatic Config Migration:** Seamless upgrade from older firmware versions (`v3.4` – `v3.8`) without losing saved LittleFS settings.
+
+
 
 ## 🛠️ Hardware Required
 * ESP8266 Board (e.g., NodeMCU or Wemos D1 Mini)
@@ -77,6 +82,11 @@ Install the following libraries via the Arduino IDE Library Manager:
   * **Ειδοποίηση Παγετού:** Σας ειδοποιεί όταν η θερμοκρασία πέσει κάτω από το καθορισμένο όριο (με υστέρηση για αποφυγή συνεχόμενων μηνυμάτων).
   * **Έλεγχος Υγείας Αισθητήρα:** Σας ειδοποιεί αν αποσυνδεθεί ο BME280 ή στείλει μη έγκυρες μετρήσεις, καθώς και μόλις επανέλθει.
 * **Δίκτυο & Συντήρηση:** Προαιρετική ρύθμιση Static IP, συγχρονισμός ώρας NTP, κουμπί άμεσης αποστολής ("Send Now"), προγραμματισμένο Auto-Restart και ασύρματες αναβαθμίσεις firmware μέσω OTA.
+* **Δίγλωσσο Περιβάλλον & Ειδοποιήσεις (v3.9):** Ξεχωριστή επιλογή γλώσσας (Ελληνικά / English) για το **Web Dashboard** και τις **ειδοποιήσεις Telegram**.
+* **Ανεξάρτητος Έλεγχος Τηλεμετρίας:** Ξεχωριστοί διακόπτες ενεργοποίησης/απενεργοποίησης για **APRS-IS** και **CWOP** (υποστηρίζει λειτουργία αποκλειστικά ως CWOP).
+* **Αυτόματη Μεταφορά Ρυθμίσεων (Migration):** Αυτόματη αναβάθμιση των αποθηκευμένων ρυθμίσεων στο `LittleFS` από παλαιότερες εκδόσεις (`v3.4` – `v3.8`) χωρίς απώλεια δεδομένων.
+
+
 
 ## 🛠️ Απαιτούμενο Υλικό (Hardware)
 * Πλακέτα ESP8266 (π.χ. NodeMCU ή Wemos D1 Mini)
