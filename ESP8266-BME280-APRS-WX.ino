@@ -52,10 +52,69 @@ struct ConfigV35 {
   int autoRestartHours;
 };
 
+struct ConfigV37 {
+  char ssid[LEN_SSID];
+  char password[LEN_PASS];
+  char callsign[LEN_CALL];
+  char passcode[LEN_APRS];
+  char latitude[LEN_COORD];
+  char longitude[LEN_COORD];
+  char customText[LEN_TEXT];
+  bool enableText2;
+  char customText2[LEN_TEXT];
+  bool enableCwop;
+  char cwopId[LEN_CALL];
+  float tempOffset;
+  float humOffset;
+  float presOffset;
+  int intervalMinutes;
+  int autoRestartHours;
+  bool useStaticIp;
+  char staticIp[LEN_IP];
+  char gateway[LEN_IP];
+  char subnet[LEN_IP];
+  char dns[LEN_IP];
+  bool enableTelegram;
+  char tgToken[LEN_TG_TOK];
+  char tgChatId[LEN_TG_ID];
+  float frostTempAlert;
+};
+
+struct ConfigV38 {
+  char ssid[LEN_SSID];
+  char password[LEN_PASS];
+  char callsign[LEN_CALL];
+  char passcode[LEN_APRS];
+  char latitude[LEN_COORD];
+  char longitude[LEN_COORD];
+  char customText[LEN_TEXT];
+  bool enableText2;
+  char customText2[LEN_TEXT];
+  bool enableCwop;
+  char cwopId[LEN_CALL];
+  float tempOffset;
+  float humOffset;
+  float presOffset;
+  int intervalMinutes;
+  int autoRestartHours;
+  bool useStaticIp;
+  char staticIp[LEN_IP];
+  char gateway[LEN_IP];
+  char subnet[LEN_IP];
+  char dns[LEN_IP];
+  bool enableTelegram;
+  char tgToken[LEN_TG_TOK];
+  char tgChatId[LEN_TG_ID];
+  float frostTempAlert;
+  uint8_t webLang;
+  uint8_t tgLang;
+};
+
 // ================= ΑΡΧΙΚΕΣ ΡΥΘΜΙΣΕΙΣ (ΠΡΟΕΠΙΛΟΓΕΣ) =================
 struct Config {
   char ssid[LEN_SSID]         = "set your SSID";
   char password[LEN_PASS]     = "password";
+  bool enableAprs             = true;
   char callsign[LEN_CALL]     = "callsign";
   char passcode[LEN_APRS]     = "aprs pass";
   char latitude[LEN_COORD]    = "latitude";
@@ -71,7 +130,7 @@ struct Config {
   int intervalMinutes         = 15;
   int autoRestartHours        = 0;
 
-  // Ρυθμίσεις Static IP (Προσαρμοσμένες για το 192.168.2.x)
+  // Ρυθμίσεις Static IP
   bool useStaticIp            = false;
   char staticIp[LEN_IP]       = "192.168.2.200";
   char gateway[LEN_IP]        = "192.168.2.1";
@@ -83,6 +142,10 @@ struct Config {
   char tgToken[LEN_TG_TOK]    = "";
   char tgChatId[LEN_TG_ID]    = "";
   float frostTempAlert        = 2.0;
+
+  // Ρυθμίσεις Γλώσσας (0 = Ελληνικά, 1 = English)
+  uint8_t webLang             = 0;
+  uint8_t tgLang              = 0;
 } cfg;
 
 const char* otaHostname = "Set a name for ota"; 
@@ -103,9 +166,11 @@ int lastSentMinute = -1;
 unsigned long lastSensorCheckMillis = 0;
 unsigned long lastNtpRetryMillis = 0;
 
-String lastSentTimeStr = "Δεν έχει σταλεί ακόμα";
-String lastAprsStatus = "Αναμονή...";
-String lastCwopStatus = "Ανενεργό";
+// 0=Αναμονή, 1=Επιτυχής Αποστολή, 2=Timeout Login, 3=Αποτυχία Server, 4=Αναμονή NTP, 5=Ανενεργό/Χωρίς ID
+uint8_t aprsStatusCode = 0;
+uint8_t cwopStatusCode = 5;
+String lastSentTimeStr = "";
+
 unsigned long bootMillis = 0, apModeStartMillis = 0;
 const unsigned long AP_REBOOT_TIMEOUT = 300000; 
 
@@ -114,6 +179,29 @@ const int aprsPort = 14580;
 
 const char* cwopServer = "cwop.aprs.net";
 const int cwopPort = 14580;
+
+String tr(const __FlashStringHelper* el, const __FlashStringHelper* en) {
+  return (cfg.webLang == 1) ? String(en) : String(el);
+}
+
+String getStatusText(uint8_t code) {
+  switch (code) {
+    case 0: return tr(F("Αναμονή..."), F("Waiting..."));
+    case 1: return tr(F("Επιτυχής Αποστολή"), F("Sent Successfully"));
+    case 2: return F("Timeout Login");
+    case 3: return tr(F("Αποτυχία Server"), F("Server Connection Failed"));
+    case 4: return tr(F("Αναμονή NTP ώρας"), F("Waiting for NTP Sync"));
+    case 5: return tr(F("Ανενεργό / Χωρίς ID"), F("Disabled / No ID"));
+    default: return tr(F("Άγνωστο"), F("Unknown"));
+  }
+}
+
+String getStationName() {
+  if (!cfg.enableAprs && cfg.enableCwop && strlen(cfg.cwopId) >= 3) {
+    return String(cfg.cwopId);
+  }
+  return String(cfg.callsign);
+}
 
 void saveConfig() {
   File f = LittleFS.open("/config.dat", "w");
@@ -128,12 +216,79 @@ void loadConfig() {
         f.read((uint8_t*)&cfg, sizeof(cfg));
         f.close();
         return;
+      } else if (f.size() == sizeof(ConfigV38)) {
+        ConfigV38 old;
+        f.read((uint8_t*)&old, sizeof(old));
+        f.close();
+        memcpy(cfg.ssid, old.ssid, LEN_SSID);
+        memcpy(cfg.password, old.password, LEN_PASS);
+        cfg.enableAprs = true;
+        memcpy(cfg.callsign, old.callsign, LEN_CALL);
+        memcpy(cfg.passcode, old.passcode, LEN_APRS);
+        memcpy(cfg.latitude, old.latitude, LEN_COORD);
+        memcpy(cfg.longitude, old.longitude, LEN_COORD);
+        memcpy(cfg.customText, old.customText, LEN_TEXT);
+        cfg.enableText2 = old.enableText2;
+        memcpy(cfg.customText2, old.customText2, LEN_TEXT);
+        cfg.enableCwop = old.enableCwop;
+        memcpy(cfg.cwopId, old.cwopId, LEN_CALL);
+        cfg.tempOffset = old.tempOffset;
+        cfg.humOffset = old.humOffset;
+        cfg.presOffset = old.presOffset;
+        cfg.intervalMinutes = old.intervalMinutes;
+        cfg.autoRestartHours = old.autoRestartHours;
+        cfg.useStaticIp = old.useStaticIp;
+        memcpy(cfg.staticIp, old.staticIp, LEN_IP);
+        memcpy(cfg.gateway, old.gateway, LEN_IP);
+        memcpy(cfg.subnet, old.subnet, LEN_IP);
+        memcpy(cfg.dns, old.dns, LEN_IP);
+        cfg.enableTelegram = old.enableTelegram;
+        memcpy(cfg.tgToken, old.tgToken, LEN_TG_TOK);
+        memcpy(cfg.tgChatId, old.tgChatId, LEN_TG_ID);
+        cfg.frostTempAlert = old.frostTempAlert;
+        cfg.webLang = old.webLang;
+        cfg.tgLang = old.tgLang;
+        saveConfig();
+        return;
+      } else if (f.size() == sizeof(ConfigV37)) {
+        ConfigV37 old;
+        f.read((uint8_t*)&old, sizeof(old));
+        f.close();
+        memcpy(cfg.ssid, old.ssid, LEN_SSID);
+        memcpy(cfg.password, old.password, LEN_PASS);
+        cfg.enableAprs = true;
+        memcpy(cfg.callsign, old.callsign, LEN_CALL);
+        memcpy(cfg.passcode, old.passcode, LEN_APRS);
+        memcpy(cfg.latitude, old.latitude, LEN_COORD);
+        memcpy(cfg.longitude, old.longitude, LEN_COORD);
+        memcpy(cfg.customText, old.customText, LEN_TEXT);
+        cfg.enableText2 = old.enableText2;
+        memcpy(cfg.customText2, old.customText2, LEN_TEXT);
+        cfg.enableCwop = old.enableCwop;
+        memcpy(cfg.cwopId, old.cwopId, LEN_CALL);
+        cfg.tempOffset = old.tempOffset;
+        cfg.humOffset = old.humOffset;
+        cfg.presOffset = old.presOffset;
+        cfg.intervalMinutes = old.intervalMinutes;
+        cfg.autoRestartHours = old.autoRestartHours;
+        cfg.useStaticIp = old.useStaticIp;
+        memcpy(cfg.staticIp, old.staticIp, LEN_IP);
+        memcpy(cfg.gateway, old.gateway, LEN_IP);
+        memcpy(cfg.subnet, old.subnet, LEN_IP);
+        memcpy(cfg.dns, old.dns, LEN_IP);
+        cfg.enableTelegram = old.enableTelegram;
+        memcpy(cfg.tgToken, old.tgToken, LEN_TG_TOK);
+        memcpy(cfg.tgChatId, old.tgChatId, LEN_TG_ID);
+        cfg.frostTempAlert = old.frostTempAlert;
+        saveConfig();
+        return;
       } else if (f.size() == sizeof(ConfigV35)) {
         ConfigV35 old;
         f.read((uint8_t*)&old, sizeof(old));
         f.close();
         memcpy(cfg.ssid, old.ssid, LEN_SSID);
         memcpy(cfg.password, old.password, LEN_PASS);
+        cfg.enableAprs = true;
         memcpy(cfg.callsign, old.callsign, LEN_CALL);
         memcpy(cfg.passcode, old.passcode, LEN_APRS);
         memcpy(cfg.latitude, old.latitude, LEN_COORD);
@@ -156,6 +311,7 @@ void loadConfig() {
         f.close();
         memcpy(cfg.ssid, old.ssid, LEN_SSID);
         memcpy(cfg.password, old.password, LEN_PASS);
+        cfg.enableAprs = true;
         memcpy(cfg.callsign, old.callsign, LEN_CALL);
         memcpy(cfg.passcode, old.passcode, LEN_APRS);
         memcpy(cfg.latitude, old.latitude, LEN_COORD);
@@ -243,10 +399,15 @@ void sendTelegramMessage(String msg) {
 
 void checkAlerts() {
   if (!cfg.enableTelegram) return;
-  
+  bool en = (cfg.tgLang == 1);
+  String stName = getStationName();
+
   if (!sensorFound) {
     if (!sensorAlertSent) {
-      sendTelegramMessage("⚠️ [" + String(cfg.callsign) + "] ΠΡΟΣΟΧΗ: Δεν εντοπίστηκε αισθητήρας BME280 κατά την εκκίνηση!");
+      String msg = en
+        ? String(F("⚠️ [")) + stName + F("] WARNING: BME280 sensor not detected at startup!")
+        : String(F("⚠️ [")) + stName + F("] ΠΡΟΣΟΧΗ: Δεν εντοπίστηκε αισθητήρας BME280 κατά την εκκίνηση!");
+      sendTelegramMessage(msg);
       sensorAlertSent = true;
     }
     return;
@@ -254,7 +415,10 @@ void checkAlerts() {
 
   if (!isBmeConnected()) {
     if (!sensorAlertSent) {
-      sendTelegramMessage("⚠️ [" + String(cfg.callsign) + "] ΣΦΑΛΜΑ: Απώλεια επικοινωνίας I2C με τον αισθητήρα BME280!");
+      String msg = en
+        ? String(F("⚠️ [")) + stName + F("] ERROR: Lost I2C communication with BME280 sensor!")
+        : String(F("⚠️ [")) + stName + F("] ΣΦΑΛΜΑ: Απώλεια επικοινωνίας I2C με τον αισθητήρα BME280!");
+      sendTelegramMessage(msg);
       sensorAlertSent = true;
     }
     return;
@@ -263,19 +427,28 @@ void checkAlerts() {
   float t = bme.readTemperature() + cfg.tempOffset;
   if (isnan(t) || t < -60.0 || t > 85.0) {
     if (!sensorAlertSent) {
-      sendTelegramMessage("⚠️ [" + String(cfg.callsign) + "] ΣΦΑΛΜΑ: Ο αισθητήρας BME280 στέλνει μη έγκυρες μετρήσεις!");
+      String msg = en
+        ? String(F("⚠️ [")) + stName + F("] ERROR: BME280 sensor is sending invalid readings!")
+        : String(F("⚠️ [")) + stName + F("] ΣΦΑΛΜΑ: Ο αισθητήρας BME280 στέλνει μη έγκυρες μετρήσεις!");
+      sendTelegramMessage(msg);
       sensorAlertSent = true;
     }
     return;
   } else if (sensorAlertSent) {
     bme.begin(bmeAddr, &Wire);
     t = bme.readTemperature() + cfg.tempOffset;
-    sendTelegramMessage("✅ [" + String(cfg.callsign) + "] ΕΠΑΝΑΦΟΡΑ: Ο αισθητήρας BME280 λειτουργεί ξανά (" + String(t, 1) + " °C).");
+    String msg = en
+      ? String(F("✅ [")) + stName + F("] RECOVERY: BME280 sensor is back online (") + String(t, 1) + F(" °C).")
+      : String(F("✅ [")) + stName + F("] ΕΠΑΝΑΦΟΡΑ: Ο αισθητήρας BME280 λειτουργεί ξανά (") + String(t, 1) + F(" °C).");
+    sendTelegramMessage(msg);
     sensorAlertSent = false;
   }
 
   if (t <= cfg.frostTempAlert && !frostAlertSent) {
-    sendTelegramMessage("❄️ [" + String(cfg.callsign) + "] ΕΙΔΟΠΟΙΗΣΗ ΠΑΓΕΤΟΥ: Η θερμοκρασία έπεσε στους " + String(t, 1) + " °C (Όριο: " + String(cfg.frostTempAlert, 1) + " °C).");
+    String msg = en
+      ? String(F("❄️ [")) + stName + F("] FROST ALERT: Temperature dropped to ") + String(t, 1) + F(" °C (Threshold: ") + String(cfg.frostTempAlert, 1) + F(" °C).")
+      : String(F("❄️ [")) + stName + F("] ΕΙΔΟΠΟΙΗΣΗ ΠΑΓΕΤΟΥ: Η θερμοκρασία έπεσε στους ") + String(t, 1) + F(" °C (Όριο: ") + String(cfg.frostTempAlert, 1) + F(" °C).");
+    sendTelegramMessage(msg);
     frostAlertSent = true;
   } else if (t >= (cfg.frostTempAlert + 1.5) && frostAlertSent) {
     frostAlertSent = false;
@@ -302,9 +475,10 @@ String buildAprsWx(float tempC, float hum, float presHpa) {
   snprintf(pBuf, sizeof(pBuf), "%05d", (int)round(presHpa * 10.0));
   return ".../...g...t" + String(tBuf) + "r...p...P...h" + String(hBuf) + "b" + String(pBuf);
 }
-void sendCwopPacket(String cwopTs, String wxPayload, String fullComment) {
+
+void sendCwopPacket(String aprsTs, String cwopTs, String wxPayload, String fullComment) {
   if (!cfg.enableCwop || strlen(cfg.cwopId) < 3) {
-    lastCwopStatus = "Ανενεργό / Χωρίς ID";
+    cwopStatusCode = 5;
     return;
   }
   WiFiClient client;
@@ -312,21 +486,24 @@ void sendCwopPacket(String cwopTs, String wxPayload, String fullComment) {
   if (client.connect(cwopServer, cwopPort)) {
     delay(300);
     while (client.available()) client.read();
-    client.print("user " + String(cfg.cwopId) + " pass -1 vers ESP8266-WX 3.7\r\n");
+    client.print("user " + String(cfg.cwopId) + " pass -1 vers ESP8266-WX 3.9\r\n");
     unsigned long to = millis();
     while (client.available() == 0) {
-      if (millis() - to > 5000) { lastCwopStatus = "Timeout Login"; client.stop(); return; }
+      if (millis() - to > 5000) { cwopStatusCode = 2; client.stop(); return; }
       ArduinoOTA.handle();
       yield();
     }
     while (client.available()) client.readStringUntil('\n');
     client.print(String(cfg.cwopId) + ">APRS,TCPIP*:@" + cwopTs + "z" + String(cfg.latitude) + "/" + String(cfg.longitude) + "_" + wxPayload + fullComment + "\r\n");
-    lastCwopStatus = "Επιτυχής Αποστολή";
+    cwopStatusCode = 1;
+    if (!cfg.enableAprs) {
+      lastSentTimeStr = aprsTs.substring(0,2) + ":" + aprsTs.substring(2,4) + ":" + aprsTs.substring(4,6) + " UTC";
+    }
     client.flush(); delay(200);
     while (client.available()) client.read();
     client.stop();
   } else {
-    lastCwopStatus = "Αποτυχία CWOP Server";
+    cwopStatusCode = 3;
   }
 }
 
@@ -346,36 +523,44 @@ void sendAllPackets(String aprsTs, String cwopTs) {
     if (!isnan(t) && !isnan(h) && !isnan(p)) wxPayload = buildAprsWx(t, h, p);
   }
   
-  // 1. Αποστολή στο APRS-IS (HHMMSSz) + Ένδειξη σήματος Wi-Fi
-  WiFiClient client;
-  client.setTimeout(5000);
-  if (client.connect(aprsServer, aprsPort)) {
-    delay(300);
-    while (client.available()) client.read();
-    client.print("user " + String(cfg.callsign) + " pass " + String(cfg.passcode) + " vers ESP8266-WX 3.7\r\n");
-    unsigned long to = millis();
-    bool loggedIn = true;
-    while (client.available() == 0) {
-      if (millis() - to > 5000) { lastAprsStatus = "Timeout Login"; loggedIn = false; break; }
-      ArduinoOTA.handle();
-      yield();
+  if (cfg.enableAprs) {
+    if (strlen(cfg.callsign) < 3 || strlen(cfg.passcode) < 1) {
+      aprsStatusCode = 5;
+    } else {
+      WiFiClient client;
+      client.setTimeout(5000);
+      if (client.connect(aprsServer, aprsPort)) {
+        delay(300);
+        while (client.available()) client.read();
+        client.print("user " + String(cfg.callsign) + " pass " + String(cfg.passcode) + " vers ESP8266-WX 3.9\r\n");
+        unsigned long to = millis();
+        bool loggedIn = true;
+        while (client.available() == 0) {
+          if (millis() - to > 5000) { aprsStatusCode = 2; loggedIn = false; break; }
+          ArduinoOTA.handle();
+          yield();
+        }
+        if (loggedIn) {
+          while (client.available()) client.readStringUntil('\n');
+          client.print(String(cfg.callsign) + ">APRS,TCPIP*:@" + aprsTs + "z" + String(cfg.latitude) + "/" + String(cfg.longitude) + "_" + wxPayload + fullComment + note + "\r\n");
+          lastSentTimeStr = aprsTs.substring(0,2) + ":" + aprsTs.substring(2,4) + ":" + aprsTs.substring(4,6) + " UTC";
+          aprsStatusCode = 1;
+          client.flush(); delay(200);
+          while (client.available()) client.read();
+        }
+        client.stop();
+      } else {
+        aprsStatusCode = 3;
+      }
     }
-    if (loggedIn) {
-      while (client.available()) client.readStringUntil('\n');
-      client.print(String(cfg.callsign) + ">APRS,TCPIP*:@" + aprsTs + "z" + String(cfg.latitude) + "/" + String(cfg.longitude) + "_" + wxPayload + fullComment + note + "\r\n");
-      lastSentTimeStr = aprsTs.substring(0,2) + ":" + aprsTs.substring(2,4) + ":" + aprsTs.substring(4,6) + " UTC";
-      lastAprsStatus  = "Επιτυχής Αποστολή";
-      client.flush(); delay(200);
-      while (client.available()) client.read();
-    }
-    client.stop();
   } else {
-    lastAprsStatus = "Αποτυχία Server";
+    aprsStatusCode = 5;
   }
 
-  // 2. Αποστολή στο CWOP (DDHHMMz)
   if (cfg.enableCwop) {
-    sendCwopPacket(cwopTs, wxPayload, fullComment);
+    sendCwopPacket(aprsTs, cwopTs, wxPayload, fullComment);
+  } else {
+    cwopStatusCode = 5;
   }
 }
 
@@ -391,63 +576,88 @@ void handleRoot() {
   unsigned long upSec = (millis() - bootMillis) / 1000;
   time_t now = time(nullptr);
   struct tm* ti = gmtime(&now);
-  String cdStr = "Αναμονή συγχρονισμού ώρας...";
+  String cdStr = tr(F("Αναμονή συγχρονισμού ώρας..."), F("Waiting for time sync..."));
   if (ti->tm_year + 1900 >= 2025) {
     int mLeft = cfg.intervalMinutes - (ti->tm_min % cfg.intervalMinutes) - 1;
     int sLeft = 60 - ti->tm_sec;
     if (sLeft == 60) { sLeft = 0; mLeft++; }
-    cdStr = String(mLeft) + " λεπτά και " + String(sLeft) + " δευτ.";
+    cdStr = (cfg.webLang == 1)
+      ? String(mLeft) + F(" min ") + String(sLeft) + F(" sec")
+      : String(mLeft) + F(" λεπτά και ") + String(sLeft) + F(" δευτ.");
   }
 
+  String sentDisp = (lastSentTimeStr.length() > 0)
+    ? lastSentTimeStr
+    : tr(F("Δεν έχει σταλεί ακόμα"), F("Not sent yet"));
+
+  String stName = getStationName();
+
   String h;
-  h.reserve(3500);
-  h = "<!DOCTYPE html><html lang='el'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>";
-  if (!apModeActive) h += "<meta http-equiv='refresh' content='10'>";
-  h += "<title>" + htmlEscape(cfg.callsign) + "</title><style>body{font-family:Arial;background:#121212;color:#e0e0e0;margin:20px;text-align:center;}";
-  h += ".card{background:#1e1e1e;max-width:420px;margin:auto;padding:20px;border-radius:12px;}.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #333;}";
-  h += ".val{font-weight:bold;color:#81c784;}.warn{background:#b71c1c;color:#fff;padding:10px;border-radius:6px;margin-bottom:15px;font-size:14px;}";
-  h += ".btn-grp{display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap;}";
-  h += ".btn{padding:10px 14px;background:#0288d1;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;border:none;cursor:pointer;font-size:14px;}";
-  h += ".btn-send{background:#388e3c;}.btn-reb{background:#d32f2f;}</style></head><body>";
-  h += "<div class='card'><h2 style='color:#4fc3f7;margin-top:0'>📡 Σταθμός " + htmlEscape(cfg.callsign) + "</h2>";
+  h.reserve(4200);
+  h = F("<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>");
+  if (!apModeActive) h += F("<meta http-equiv='refresh' content='10'>");
+  h += F("<title>");
+  h += htmlEscape(stName.c_str());
+  h += F("</title><style>body{font-family:Arial;background:#121212;color:#e0e0e0;margin:20px;text-align:center;}");
+  h += F(".card{background:#1e1e1e;max-width:420px;margin:auto;padding:20px;border-radius:12px;}.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #333;}");
+  h += F(".val{font-weight:bold;color:#81c784;}.warn{background:#b71c1c;color:#fff;padding:10px;border-radius:6px;margin-bottom:15px;font-size:14px;}");
+  h += F(".btn-grp{display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap;}");
+  h += F(".btn{padding:10px 14px;background:#0288d1;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;border:none;cursor:pointer;font-size:14px;}");
+  h += F(".btn-send{background:#388e3c;}.btn-reb{background:#d32f2f;}</style></head><body>");
+  h += F("<div class='card'><h2 style='color:#4fc3f7;margin-top:0'>📡 ");
+  h += tr(F("Σταθμός "), F("Station "));
+  h += htmlEscape(stName.c_str());
+  h += F("</h2>");
 
   if (apModeActive) {
     unsigned long el = millis() - apModeStartMillis;
     unsigned long sReb = (el < AP_REBOOT_TIMEOUT) ? ((AP_REBOOT_TIMEOUT - el) / 1000) : 0;
-    h += "<div class='warn'>⚠️ <b>Hotspot Mode</b><br>Δεν βρέθηκε Wi-Fi. Πατήστε «Ρυθμίσεις» ή περιμένετε " + String(sReb) + " δευτ.</div>";
+    h += F("<div class='warn'>⚠️ <b>Hotspot Mode</b><br>");
+    h += (cfg.webLang == 1)
+      ? String(F("Wi-Fi not found. Click 'Settings' or wait ")) + String(sReb) + F(" sec.")
+      : String(F("Δεν βρέθηκε Wi-Fi. Πατήστε «Ρυθμίσεις» ή περιμένετε ")) + String(sReb) + F(" δευτ.");
+    h += F("</div>");
   }
   if (validRead) {
-    h += "<div class='row'><span>🌡️ Θερμοκρασία:</span><span class='val'>" + String(temp, 1) + " °C</span></div>";
-    h += "<div class='row'><span>💧 Υγρασία:</span><span class='val'>" + String(hum, 0) + " %</span></div>";
-    h += "<div class='row'><span>⏲️ Βαρομετρικό:</span><span class='val'>" + String(pres, 1) + " hPa</span></div>";
+    h += F("<div class='row'><span>🌡️ ") + tr(F("Θερμοκρασία:"), F("Temperature:")) + F("</span><span class='val'>") + String(temp, 1) + F(" °C</span></div>");
+    h += F("<div class='row'><span>💧 ") + tr(F("Υγρασία:"), F("Humidity:")) + F("</span><span class='val'>") + String(hum, 0) + F(" %</span></div>");
+    h += F("<div class='row'><span>⏲️ ") + tr(F("Βαρομετρικό:"), F("Pressure:")) + F("</span><span class='val'>") + String(pres, 1) + F(" hPa</span></div>");
   } else {
-    h += "<div class='row'><span>⚠️ BME280:</span><span style='color:#e57373'>Σφάλμα / Δεν βρέθηκε</span></div>";
+    h += F("<div class='row'><span>⚠️ BME280:</span><span style='color:#e57373'>") + tr(F("Σφάλμα / Δεν βρέθηκε"), F("Error / Not Found")) + F("</span></div>");
   }
   if (!apModeActive) {
-    h += "<div class='row'><span>⏱️ Επόμενη αποστολή:</span><span class='val'>" + cdStr + "</span></div>";
-    h += "<div class='row'><span>📤 Τελευταία (UTC):</span><span>" + lastSentTimeStr + "</span></div>";
-    h += "<div class='row'><span>✅ Κατάσταση APRS:</span><span>" + lastAprsStatus + "</span></div>";
-    if (cfg.enableCwop) {
-      h += "<div class='row'><span>🌐 Κατάσταση CWOP:</span><span>" + lastCwopStatus + "</span></div>";
+    h += F("<div class='row'><span>⏱️ ") + tr(F("Επόμενη αποστολή:"), F("Next packet in:")) + F("</span><span class='val'>") + cdStr + F("</span></div>");
+    h += F("<div class='row'><span>📤 ") + tr(F("Τελευταία (UTC):"), F("Last Sent (UTC):")) + F("</span><span>") + sentDisp + F("</span></div>");
+    if (cfg.enableAprs) {
+      h += F("<div class='row'><span>✅ ") + tr(F("Κατάσταση APRS:"), F("APRS Status:")) + F("</span><span>") + getStatusText(aprsStatusCode) + F("</span></div>");
     }
-    h += "<div class='row'><span>📶 Σήμα Wi-Fi:</span><span>" + String(WiFi.RSSI()) + " dBm (" + WiFi.localIP().toString() + ")</span></div>";
+    if (cfg.enableCwop) {
+      h += F("<div class='row'><span>🌐 ") + tr(F("Κατάσταση CWOP:"), F("CWOP Status:")) + F("</span><span>") + getStatusText(cwopStatusCode) + F("</span></div>");
+    }
+    if (!cfg.enableAprs && !cfg.enableCwop) {
+      h += F("<div class='row'><span>⚠️ ") + tr(F("Αποστολή:"), F("Telemetry:")) + F("</span><span style='color:#ffb74d'>") + tr(F("APRS & CWOP Ανενεργά"), F("APRS & CWOP Disabled")) + F("</span></div>");
+    }
+    h += F("<div class='row'><span>📶 ") + tr(F("Σήμα Wi-Fi:"), F("Wi-Fi Signal:")) + F("</span><span>") + String(WiFi.RSSI()) + F(" dBm (") + WiFi.localIP().toString() + F(")</span></div>");
   }
-  h += "<div class='row'><span>🔌 Λειτουργία:</span><span>" + String(upSec/86400) + "μ " + String((upSec%86400)/3600) + "ω " + String((upSec%3600)/60) + "λ</span></div>";
+  String dUnit = tr(F("μ "), F("d "));
+  String hUnit = tr(F("ω "), F("h "));
+  String mUnit = tr(F("λ"), F("m"));
+  h += F("<div class='row'><span>🔌 ") + tr(F("Λειτουργία:"), F("Uptime:")) + F("</span><span>") + String(upSec/86400) + dUnit + String((upSec%86400)/3600) + hUnit + String((upSec%3600)/60) + mUnit + F("</span></div>");
   
   if (cfg.autoRestartHours > 0) {
     unsigned long totalTargetSec = (unsigned long)cfg.autoRestartHours * 3600UL;
     unsigned long remSec = (upSec < totalTargetSec) ? (totalTargetSec - upSec) : 0;
-    h += "<div class='row'><span>🔄 Auto-Restart σε:</span><span>" + String(remSec/3600) + "ω " + String((remSec%3600)/60) + "λ</span></div>";
+    h += F("<div class='row'><span>🔄 ") + tr(F("Auto-Restart σε:"), F("Auto-Restart in:")) + F("</span><span>") + String(remSec/3600) + hUnit + String((remSec%3600)/60) + mUnit + F("</span></div>");
   }
 
-  h += "<div class='btn-grp'>";
-  if (!apModeActive) {
-    h += "<form action='/sendnow' method='POST' style='margin:0;'><button type='submit' class='btn btn-send'>📤 Send Now</button></form>";
+  h += F("<div class='btn-grp'>");
+  if (!apModeActive && (cfg.enableAprs || cfg.enableCwop)) {
+    h += F("<form action='/sendnow' method='POST' style='margin:0;'><button type='submit' class='btn btn-send'>📤 Send Now</button></form>");
   }
-  h += "<a href='/config' class='btn'>⚙️ Ρυθμίσεις</a>";
-  h += "<form action='/reboot' method='POST' style='margin:0;' onsubmit=\"return confirm('Να γίνει επανεκκίνηση του σταθμού;');\">";
-  h += "<button type='submit' class='btn btn-reb'>🔄 Reboot</button></form></div>";
-  h += "</div></body></html>";
+  h += F("<a href='/config' class='btn'>⚙️ ") + tr(F("Ρυθμίσεις"), F("Settings")) + F("</a>");
+  h += F("<form action='/reboot' method='POST' style='margin:0;' onsubmit=\"return confirm('") + tr(F("Να γίνει επανεκκίνηση του σταθμού;"), F("Restart the weather station?")) + F("');\">");
+  h += F("<button type='submit' class='btn btn-reb'>🔄 Reboot</button></form></div>");
+  h += F("</div></body></html>");
   server.send(200, "text/html", h);
 }
 
@@ -467,7 +677,8 @@ void handleSendNow() {
       String cwopTs = twoDigits(ti->tm_mday) + twoDigits(ti->tm_hour) + twoDigits(ti->tm_min);
       sendAllPackets(aprsTs, cwopTs);
     } else {
-      lastAprsStatus = "Αναμονή NTP ώρας";
+      aprsStatusCode = 4;
+      cwopStatusCode = 4;
     }
   }
   server.sendHeader("Location", "/");
@@ -475,56 +686,83 @@ void handleSendNow() {
 }
 
 void handleReboot() {
-  server.send(200, "text/html", "<html><head><meta charset='UTF-8'><meta http-equiv='refresh' content='6;url=/'></head><body style='background:#121212;color:#ffb74d;text-align:center;font-family:Arial;margin-top:50px'><h2>🔄 Επανεκκίνηση συσκευής...</h2><p>Αναμονή επανασύνδεσης...</p></body></html>");
+  String msg = String(F("<html><head><meta charset='UTF-8'><meta http-equiv='refresh' content='6;url=/'></head><body style='background:#121212;color:#ffb74d;text-align:center;font-family:Arial;margin-top:50px'><h2>🔄 "))
+             + tr(F("Επανεκκίνηση συσκευής..."), F("Restarting device..."))
+             + F("</h2><p>")
+             + tr(F("Αναμονή επανασύνδεσης..."), F("Waiting to reconnect..."))
+             + F("</p></body></html>");
+  server.send(200, "text/html", msg);
   safeRestart(1000);
 }
+
 void handleConfig() {
   String h;
-  h.reserve(6000);
-  h = "<!DOCTYPE html><html lang='el'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>";
-  h += "<style>body{font-family:Arial;background:#121212;color:#e0e0e0;margin:20px;}.card{background:#1e1e1e;max-width:420px;margin:auto;padding:20px;border-radius:12px;}";
-  h += "label{display:block;margin-top:10px;font-size:14px;color:#bbb;}input[type=text],input[type=password],input[type=number]{width:100%;padding:8px;margin-top:4px;border-radius:5px;border:1px solid #444;background:#2c2c2c;color:#fff;box-sizing:border-box;}";
-  h += ".chk-row{display:flex;align-items:center;margin-top:16px;background:#252525;padding:8px;border-radius:5px;}.chk-row input{width:auto;margin-right:10px;transform:scale(1.2);}.chk-row label{margin:0;color:#4fc3f7;font-weight:bold;}";
-  h += ".btn{width:100%;padding:12px;margin-top:20px;background:#4caf50;color:#fff;border:none;border-radius:6px;font-size:16px;font-weight:bold;cursor:pointer;}</style></head><body>";
-  h += "<div class='card'><h2 style='color:#4fc3f7;text-align:center'>⚙️ Ρυθμίσεις</h2><form action='/save' method='POST'>";
+  h.reserve(7800);
+  h = F("<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>");
+  h += F("<style>body{font-family:Arial;background:#121212;color:#e0e0e0;margin:20px;}.card{background:#1e1e1e;max-width:420px;margin:auto;padding:20px;border-radius:12px;}");
+  h += F("label{display:block;margin-top:10px;font-size:14px;color:#bbb;}input[type=text],input[type=password],input[type=number],select{width:100%;padding:8px;margin-top:4px;border-radius:5px;border:1px solid #444;background:#2c2c2c;color:#fff;box-sizing:border-box;}");
+  h += F(".chk-row{display:flex;align-items:center;margin-top:16px;background:#252525;padding:8px;border-radius:5px;}.chk-row input{width:auto;margin-right:10px;transform:scale(1.2);}.chk-row label{margin:0;color:#4fc3f7;font-weight:bold;}");
+  h += F(".btn{width:100%;padding:12px;margin-top:20px;background:#4caf50;color:#fff;border:none;border-radius:6px;font-size:16px;font-weight:bold;cursor:pointer;}</style></head><body>");
+  h += F("<div class='card'><h2 style='color:#4fc3f7;text-align:center'>⚙️ ") + tr(F("Ρυθμίσεις"), F("Settings")) + F("</h2><form action='/save' method='POST'>");
+
+  // Επιλογές Γλώσσας
+  h += F("<label>🌐 ") + tr(F("Γλώσσα Web Interface:"), F("Web Interface Language:")) + F("</label><select name='wlang'>");
+  h += F("<option value='0'") + String(cfg.webLang == 0 ? F(" selected") : F("")) + F(">Ελληνικά (Greek)</option>");
+  h += F("<option value='1'") + String(cfg.webLang == 1 ? F(" selected") : F("")) + F(">English</option></select>");
+
+  h += F("<label>💬 ") + tr(F("Γλώσσα Ειδοποιήσεων Telegram:"), F("Telegram Alerts Language:")) + F("</label><select name='tlang'>");
+  h += F("<option value='0'") + String(cfg.tgLang == 0 ? F(" selected") : F("")) + F(">Ελληνικά (Greek)</option>");
+  h += F("<option value='1'") + String(cfg.tgLang == 1 ? F(" selected") : F("")) + F(">English</option></select>");
+
+  // Wi-Fi
+  h += F("<label>Wi-Fi (SSID):</label><input type='text' name='ssid' value='") + htmlEscape(cfg.ssid) + F("' maxlength='32' required>");
+  h += F("<label>") + tr(F("Κωδικός Wi-Fi:"), F("Wi-Fi Password:")) + F("</label><input type='password' name='pass' value='") + htmlEscape(cfg.password) + F("' maxlength='64'>");
+
+  // Static IP
+  h += F("<div class='chk-row'><input type='checkbox' id='use_sip' name='use_sip' value='1'") + String(cfg.useStaticIp ? F(" checked") : F("")) + F("><label for='use_sip'>") + tr(F("Χρήση Σταθερής IP (Static IP)"), F("Use Static IP")) + F("</label></div>");
+  h += F("<label>Static IP:</label><input type='text' name='sip' value='") + htmlEscape(cfg.staticIp) + F("' maxlength='15' placeholder='192.168.2.200'>");
+  h += F("<label>Gateway (Router IP):</label><input type='text' name='gw' value='") + htmlEscape(cfg.gateway) + F("' maxlength='15' placeholder='192.168.2.1'>");
+  h += F("<label>Subnet Mask:</label><input type='text' name='sub' value='") + htmlEscape(cfg.subnet) + F("' maxlength='15' placeholder='255.255.255.0'>");
+  h += F("<label>DNS Server:</label><input type='text' name='dns' value='") + htmlEscape(cfg.dns) + F("' maxlength='15' placeholder='192.168.2.1'>");
+
+  // APRS
+  h += F("<div class='chk-row'><input type='checkbox' id='en_aprs' name='en_aprs' value='1'") + String(cfg.enableAprs ? F(" checked") : F("")) + F("><label for='en_aprs'>") + tr(F("Αποστολή δεδομένων στο APRS-IS"), F("Send Data to APRS-IS")) + F("</label></div>");
+  h += F("<label>Callsign:</label><input type='text' name='call' value='") + htmlEscape(cfg.callsign) + F("' maxlength='15'>");
+  h += F("<label>APRS Passcode:</label><input type='text' name='apass' value='") + htmlEscape(cfg.passcode) + F("' maxlength='9'>");
+
+  // CWOP
+  h += F("<div class='chk-row'><input type='checkbox' id='en_cwop' name='en_cwop' value='1'") + String(cfg.enableCwop ? F(" checked") : F("")) + F("><label for='en_cwop'>") + tr(F("Αποστολή δεδομένων στο CWOP"), F("Send Data to CWOP")) + F("</label></div>");
+  h += F("<label>") + tr(F("CWOP Station ID (π.χ. FW1234):"), F("CWOP Station ID (e.g. FW1234):")) + F("</label><input type='text' name='cwopid' value='") + htmlEscape(cfg.cwopId) + F("' maxlength='15'>");
+
+  // Συντεταγμένες & Σχόλια
+  h += F("<label>") + tr(F("Latitude (8 χαρ.):"), F("Latitude (8 chars):")) + F("</label><input type='text' name='lat' value='") + htmlEscape(cfg.latitude) + F("' maxlength='11' required>");
+  h += F("<label>") + tr(F("Longitude (9 χαρ.):"), F("Longitude (9 chars):")) + F("</label><input type='text' name='lon' value='") + htmlEscape(cfg.longitude) + F("' maxlength='11' required>");
   
-  h += "<label>Wi-Fi (SSID):</label><input type='text' name='ssid' value='" + htmlEscape(cfg.ssid) + "' maxlength='32' required>";
-  h += "<label>Κωδικός Wi-Fi:</label><input type='password' name='pass' value='" + htmlEscape(cfg.password) + "' maxlength='64'>";
+  h += F("<label>") + tr(F("Σχόλιο 1 (Λατινικά):"), F("Comment 1 (Latin chars):")) + F("</label><input type='text' name='txt' value='") + htmlEscape(cfg.customText) + F("' maxlength='49'>");
+  h += F("<div class='chk-row'><input type='checkbox' id='en_txt2' name='en_txt2' value='1'") + String(cfg.enableText2 ? F(" checked") : F("")) + F("><label for='en_txt2'>") + tr(F("Ενεργοποίηση 2ου Σχολίου"), F("Enable 2nd Comment")) + F("</label></div>");
+  h += F("<label>") + tr(F("Σχόλιο 2 (Κάτω γραμμή):"), F("Comment 2 (2nd line):")) + F("</label><input type='text' name='txt2' value='") + htmlEscape(cfg.customText2) + F("' maxlength='49'>");
 
-  h += "<div class='chk-row'><input type='checkbox' id='use_sip' name='use_sip' value='1'" + String(cfg.useStaticIp ? " checked" : "") + "><label for='use_sip'>Χρήση Σταθερής IP (Static IP)</label></div>";
-  h += "<label>Static IP:</label><input type='text' name='sip' value='" + htmlEscape(cfg.staticIp) + "' maxlength='15' placeholder='192.168.2.200'>";
-  h += "<label>Gateway (Router IP):</label><input type='text' name='gw' value='" + htmlEscape(cfg.gateway) + "' maxlength='15' placeholder='192.168.2.1'>";
-  h += "<label>Subnet Mask:</label><input type='text' name='sub' value='" + htmlEscape(cfg.subnet) + "' maxlength='15' placeholder='255.255.255.0'>";
-  h += "<label>DNS Server:</label><input type='text' name='dns' value='" + htmlEscape(cfg.dns) + "' maxlength='15' placeholder='192.168.2.1'>";
+  // Telegram
+  h += F("<div class='chk-row'><input type='checkbox' id='en_tg' name='en_tg' value='1'") + String(cfg.enableTelegram ? F(" checked") : F("")) + F("><label for='en_tg'>") + tr(F("Ειδοποιήσεις Telegram"), F("Telegram Alerts")) + F("</label></div>");
+  h += F("<label>Telegram Bot Token:</label><input type='text' name='tgtok' value='") + htmlEscape(cfg.tgToken) + F("' maxlength='54'>");
+  h += F("<label>Telegram Chat ID:</label><input type='text' name='tgid' value='") + htmlEscape(cfg.tgChatId) + F("' maxlength='19'>");
+  h += F("<label>") + tr(F("Όριο Ειδοποίησης Παγετού (°C):"), F("Frost Alert Threshold (°C):")) + F("</label><input type='number' step='0.5' name='frost' value='") + String(cfg.frostTempAlert, 1) + F("'>");
 
-  h += "<label>Callsign:</label><input type='text' name='call' value='" + htmlEscape(cfg.callsign) + "' maxlength='15' required>";
-  h += "<label>APRS Passcode:</label><input type='text' name='apass' value='" + htmlEscape(cfg.passcode) + "' maxlength='9' required>";
-  h += "<label>Latitude (8 χαρ.):</label><input type='text' name='lat' value='" + htmlEscape(cfg.latitude) + "' maxlength='11' required>";
-  h += "<label>Longitude (9 χαρ.):</label><input type='text' name='lon' value='" + htmlEscape(cfg.longitude) + "' maxlength='11' required>";
+  // Offsets & Timers
+  h += F("<label>") + tr(F("Offset Θερμ. (°C):"), F("Temp Offset (°C):")) + F("</label><input type='number' step='0.1' name='toff' value='") + String(cfg.tempOffset, 1) + F("'>");
+  h += F("<label>") + tr(F("Offset Υγρ. (%):"), F("Humidity Offset (%):")) + F("</label><input type='number' step='0.1' name='hoff' value='") + String(cfg.humOffset, 1) + F("'>");
+  h += F("<label>") + tr(F("Offset Πίεσης (hPa):"), F("Pressure Offset (hPa):")) + F("</label><input type='number' step='0.1' name='poff' value='") + String(cfg.presOffset, 1) + F("'>");
+  h += F("<label>") + tr(F("Αποστολή κάθε (λεπτά):"), F("Send Interval (minutes):")) + F("</label><input type='number' min='1' max='60' name='intv' value='") + String(cfg.intervalMinutes) + F("'>");
+  h += F("<label>") + tr(F("Auto-Restart κάθε (ώρες, 0 = Ανενεργό):"), F("Auto-Restart every (hours, 0 = Off):")) + F("</label><input type='number' min='0' max='720' name='arst' value='") + String(cfg.autoRestartHours) + F("'>");
   
-  h += "<label>Σχόλιο 1 (Λατινικά):</label><input type='text' name='txt' value='" + htmlEscape(cfg.customText) + "' maxlength='49'>";
-  h += "<div class='chk-row'><input type='checkbox' id='en_txt2' name='en_txt2' value='1'" + String(cfg.enableText2 ? " checked" : "") + "><label for='en_txt2'>Ενεργοποίηση 2ου Σχολίου APRS</label></div>";
-  h += "<label>Σχόλιο 2 (Κάτω γραμμή):</label><input type='text' name='txt2' value='" + htmlEscape(cfg.customText2) + "' maxlength='49' placeholder='π.χ. Alt: 50m | Solar Powered'>";
-
-  h += "<div class='chk-row'><input type='checkbox' id='en_cwop' name='en_cwop' value='1'" + String(cfg.enableCwop ? " checked" : "") + "><label for='en_cwop'>Αποστολή δεδομένων στο CWOP</label></div>";
-  h += "<label>CWOP Station ID (π.χ. FW1234):</label><input type='text' name='cwopid' value='" + htmlEscape(cfg.cwopId) + "' maxlength='15' placeholder='Αφήστε κενό αν είναι ανενεργό'>";
-
-  h += "<div class='chk-row'><input type='checkbox' id='en_tg' name='en_tg' value='1'" + String(cfg.enableTelegram ? " checked" : "") + "><label for='en_tg'>Ειδοποιήσεις Telegram</label></div>";
-  h += "<label>Telegram Bot Token:</label><input type='text' name='tgtok' value='" + htmlEscape(cfg.tgToken) + "' maxlength='54' placeholder='123456789:ABCdef...'>";
-  h += "<label>Telegram Chat ID:</label><input type='text' name='tgid' value='" + htmlEscape(cfg.tgChatId) + "' maxlength='19' placeholder='π.χ. 987654321'>";
-  h += "<label>Όριο Ειδοποίησης Παγετού (°C):</label><input type='number' step='0.5' name='frost' value='" + String(cfg.frostTempAlert, 1) + "'>";
-
-  h += "<label>Offset Θερμ. (°C):</label><input type='number' step='0.1' name='toff' value='" + String(cfg.tempOffset, 1) + "'>";
-  h += "<label>Offset Υγρ. (%):</label><input type='number' step='0.1' name='hoff' value='" + String(cfg.humOffset, 1) + "'>";
-  h += "<label>Offset Πίεσης (hPa):</label><input type='number' step='0.1' name='poff' value='" + String(cfg.presOffset, 1) + "'>";
-  h += "<label>Αποστολή κάθε (λεπτά):</label><input type='number' min='1' max='60' name='intv' value='" + String(cfg.intervalMinutes) + "'>";
-  h += "<label>Auto-Restart κάθε (ώρες, 0 = Ανενεργό):</label><input type='number' min='0' max='720' name='arst' value='" + String(cfg.autoRestartHours) + "'>";
-  
-  h += "<button type='submit' class='btn'>💾 Αποθήκευση & Restart</button></form><p style='text-align:center'><a href='/' style='color:#4fc3f7'>← Πίσω</a></p></div></body></html>";
+  h += F("<button type='submit' class='btn'>💾 ") + tr(F("Αποθήκευση & Restart"), F("Save & Restart")) + F("</button></form><p style='text-align:center'><a href='/' style='color:#4fc3f7'>← ") + tr(F("Πίσω"), F("Back")) + F("</a></p></div></body></html>");
   server.send(200, "text/html", h);
 }
 
 void handleSave() {
+  if (server.hasArg("wlang")) cfg.webLang = (server.arg("wlang").toInt() == 1) ? 1 : 0;
+  if (server.hasArg("tlang")) cfg.tgLang  = (server.arg("tlang").toInt() == 1) ? 1 : 0;
+
   if (server.hasArg("ssid")) server.arg("ssid").toCharArray(cfg.ssid, sizeof(cfg.ssid));
   if (server.hasArg("pass")) server.arg("pass").toCharArray(cfg.password, sizeof(cfg.password));
   
@@ -534,6 +772,7 @@ void handleSave() {
   if (server.hasArg("sub")) { String s = server.arg("sub"); s.trim(); s.toCharArray(cfg.subnet, sizeof(cfg.subnet)); }
   if (server.hasArg("dns")) { String s = server.arg("dns"); s.trim(); s.toCharArray(cfg.dns, sizeof(cfg.dns)); }
 
+  cfg.enableAprs = server.hasArg("en_aprs");
   if (server.hasArg("call")) { String c = server.arg("call"); c.toUpperCase(); c.trim(); c.toCharArray(cfg.callsign, sizeof(cfg.callsign)); }
   if (server.hasArg("apass")) { String ap = server.arg("apass"); ap.trim(); ap.toCharArray(cfg.passcode, sizeof(cfg.passcode)); }
   if (server.hasArg("lat"))   { String la = server.arg("lat"); la.trim(); la.toCharArray(cfg.latitude, sizeof(cfg.latitude)); }
@@ -558,7 +797,10 @@ void handleSave() {
   if (server.hasArg("arst"))  cfg.autoRestartHours = constrain(server.arg("arst").toInt(), 0, 720);
   
   saveConfig();
-  server.send(200, "text/html", "<html><head><meta charset='UTF-8'><meta http-equiv='refresh' content='5;url=/'></head><body style='background:#121212;color:#81c784;text-align:center;font-family:Arial;margin-top:50px'><h2>✅ Αποθηκεύτηκε! Επανεκκίνηση...</h2></body></html>");
+  String msg = String(F("<html><head><meta charset='UTF-8'><meta http-equiv='refresh' content='5;url=/'></head><body style='background:#121212;color:#81c784;text-align:center;font-family:Arial;margin-top:50px'><h2>✅ "))
+             + tr(F("Αποθηκεύτηκε! Επανεκκίνηση..."), F("Saved! Restarting..."))
+             + F("</h2></body></html>");
+  server.send(200, "text/html", msg);
   safeRestart(1000);
 }
 
@@ -598,6 +840,7 @@ void setup() {
   bootMillis = millis();
   LittleFS.begin();
   loadConfig();
+  if (!cfg.enableAprs) aprsStatusCode = 5;
   Wire.begin(I2C_SDA, I2C_SCL);
   if (bme.begin(0x76, &Wire)) {
     sensorFound = true;
@@ -671,5 +914,3 @@ void loop() {
   }
   delay(20);
 }
-
-
