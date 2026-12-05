@@ -6,8 +6,11 @@ A feature-rich Wi-Fi weather station built on the **ESP8266** and **BME280** sen
 
 ## 📖 User Manuals (PDF)
 
-* 🇬🇧 [Installation & User Manual (English - PDF)](./ESP8266_APRS_CWOP_Manual_EN v.3.9.pdf)
-* 🇬🇷 [Οδηγός Εγκατάστασης & Λειτουργίας (Ελληνικά - PDF)](./ESP8266_APRS_CWOP_Manual v.3.9.pdf)
+## 📖 User Manuals (PDF)
+
+- 🇬🇧 [Installation & User Manual (English - PDF)](./ESP8266_APRS_CWOP_Manual_EN%20v.3.9.pdf)
+- 🇬🇷 [Οδηγός Εγκατάστασης & Λειτουργίας (Ελληνικά - PDF)](./ESP8266_APRS_CWOP_Manual%20v.3.9.pdf)
+
 
 ## ✨ Key Features
 * **APRS-IS & CWOP Telemetry:** Formats and sends standard APRS weather packets (`euro.aprs2.net` & `cwop.aprs.net`) at customizable intervals.
@@ -58,8 +61,11 @@ Install the following libraries via the Arduino IDE Library Manager:
 
 ## 📖 Εγχειρίδια Χρήσης (PDF)
 
-* 🇬🇷 [Οδηγός Εγκατάστασης & Λειτουργίας (Ελληνικά - PDF)](./ESP8266_APRS_CWOP_Manual v.3.9.pdf)
-* 🇬🇧 [Installation & User Manual (English - PDF)](./ESP8266_APRS_CWOP_Manual_EN v.3.9.pdf)
+## 📖 Εγχειρίδια Χρήσης (PDF)
+
+- 🇬🇷 [Οδηγός Εγκατάστασης & Λειτουργίας (Ελληνικά - PDF)](./ESP8266_APRS_CWOP_Manual%20v.3.9.pdf)
+- 🇬🇧 [Installation & User Manual (English - PDF)](./ESP8266_APRS_CWOP_Manual_EN%20v.3.9.pdf)
+
 
 ## ✨ Βασικά Χαρακτηριστικά
 * **Τηλεμετρία APRS-IS & CWOP:** Μορφοποιεί και στέλνει τυπικά πακέτα καιρού APRS (`euro.aprs2.net` & `cwop.aprs.net`) σε προσαρμόσιμα χρονικά διαστήματα.
