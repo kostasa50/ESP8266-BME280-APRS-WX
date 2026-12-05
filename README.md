@@ -8,8 +8,8 @@ A feature-rich Wi-Fi weather station built on the **ESP8266** and **BME280** sen
 
 ## 📖 User Manuals (PDF)
 
-- 🇬🇧 [Installation & User Manual (English - PDF)](https://github.com/kostasa50/ESP8266-BME280-APRS-WX/blob/main/ESP8266_APRS_CWOP_Manual_EN.pdf)
-- 🇬🇷 [Οδηγός Εγκατάστασης & Λειτουργίας (Ελληνικά - PDF)](./ESP8266_APRS_CWOP_Manual%20v.3.9.pdf)
+- 🇬🇧 [Installation & User Manual (English - PDF)](https://github.com/kostasa50/ESP8266-BME280-APRS-WX/blob/main/ESP8266_APRS_CWOP_Manual_EN%20v.3.9.pdf)
+- 🇬🇷 [Οδηγός Εγκατάστασης & Λειτουργίας (Ελληνικά - PDF)](https://github.com/kostasa50/ESP8266-BME280-APRS-WX/blob/main/ESP8266_APRS_CWOP_Manual%20v.3.9.pdf)
 
 
 ## ✨ Key Features
@@ -63,8 +63,8 @@ Install the following libraries via the Arduino IDE Library Manager:
 
 ## 📖 Εγχειρίδια Χρήσης (PDF)
 
-- 🇬🇷 [Οδηγός Εγκατάστασης & Λειτουργίας (Ελληνικά - PDF)](./ESP8266_APRS_CWOP_Manual%20v.3.9.pdf)
-- 🇬🇧 [Installation & User Manual (English - PDF)](./ESP8266_APRS_CWOP_Manual_EN%20v.3.9.pdf)
+- 🇬🇷 [Οδηγός Εγκατάστασης & Λειτουργίας (Ελληνικά - PDF)](https://github.com/kostasa50/ESP8266-BME280-APRS-WX/blob/main/ESP8266_APRS_CWOP_Manual%20v.3.9.pdf)
+- 🇬🇧 [Installation & User Manual (English - PDF)](https://github.com/kostasa50/ESP8266-BME280-APRS-WX/blob/main/ESP8266_APRS_CWOP_Manual_EN%20v.3.9.pdf)
 
 
 ## ✨ Βασικά Χαρακτηριστικά
